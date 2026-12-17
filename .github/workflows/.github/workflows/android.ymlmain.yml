@@ -1,0 +1,48 @@
+name: Android APK Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Extract source ZIP
+        run: |
+          mkdir -p source
+          unzip -o "douyin-live-stream-recorder-1.1.0-logs-quality-optimized-source.zip" -d source
+
+      - name: Find Gradle and build APK
+        run: |
+          find source -name gradle.properties -type f -exec sed -i '/^org\.gradle\.java\.home=/d' {} +
+
+          WRAPPER=$(find source -name gradlew -type f | head -n 1)
+
+          if [ -z "$WRAPPER" ]; then
+            echo "ERROR: gradlew not found"
+            exit 1
+          fi
+
+          cd "$(dirname "$WRAPPER")"
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Douyin-Recorder-Optimized-APK
+          path: source/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
